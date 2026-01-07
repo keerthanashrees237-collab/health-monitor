@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hospital Ward Monitor</title>
+
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: black;
+        color: white;
+        transition: background 0.3s;
+    }
+
+    h1 {
+        text-align: center;
+        color: lime;
+        padding: 15px;
+    }
+
+    table {
+        width: 95%;
+        margin: auto;
+        border-collapse: collapse;
+        background: #111;
+    }
+
+    th, td {
+        padding: 10px;
+        text-align: center;
+        border: 1px solid #444;
+    }
+
+    th {
+        background: #222;
+        color: cyan;
+    }
+
+    .STABLE {
+        background: #2e7d32;
+        color: white;
+    }
+
+    .WARNING {
+        background: #f9a825;
+        color: black;
+    }
+
+    .CRITICAL {
+        background: #c62828;
+        color: white;
+        font-weight: bold;
+    }
+</style>
+</head>
+
+<body>
+<h1 id="title">ICU / HOSPITAL WARD MONITOR</h1>
+
+<table>
+    <thead>
+        <tr>
+            <th>Patient</th>
+            <th>Temp (°C)</th>
+            <th>Heart (bpm)</th>
+            <th>Sleep (hrs)</th>
+            <th>Medicine</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+</table>
+
+<script>
+/* ---------------- PATIENT DATA ---------------- */
+let patients = [
+    {name: "Bed 1", temp: 36.8, heart: 78, sleep: 7, med: "Yes"},
+    {name: "Bed 2", temp: 38.5, heart: 112, sleep: 4, med: "No"},
+    {name: "Bed 3", temp: 36.4, heart: 68, sleep: 6, med: "Yes"},
+    {name: "Bed 4", temp: 35.7, heart: 55, sleep: 5, med: "No"}
+];
+
+/* ---------------- AUDIO (BUZZER) ---------------- */
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let oscillator = null;
+let alarmRunning = false;
+let flashInterval = null;
+
+function startBuzzer() {
+    if (alarmRunning) return;
+    alarmRunning = true;
+
+    oscillator = audioCtx.createOscillator();
+    oscillator.type = "square";       // buzzer-like
+    oscillator.frequency.setValueAtTime(1200, audioCtx.currentTime);
+    oscillator.connect(audioCtx.destination);
+    oscillator.start();
+}
+
+function stopBuzzer() {
+    if (oscillator) {
+        oscillator.stop();
+        oscillator.disconnect();
+        oscillator = null;
+    }
+    alarmRunning = false;
+}
+
+/* ---------------- RED FLASHING ---------------- */
+function startFlashing() {
+    if (flashInterval) return;
+
+    let red = false;
+    flashInterval = setInterval(() => {
+        document.body.style.background = red ? "black" : "#8b0000";
+        red = !red;
+    }, 400);
+}
+
+function stopFlashing() {
+    clearInterval(flashInterval);
+    flashInterval = null;
+    document.body.style.background = "black";
+}
+
+/* ---------------- HEALTH STATUS ---------------- */
+function getStatus(p) {
+    if (p.temp < 36.1 || p.temp > 37.5 || p.heart < 60 || p.heart > 100)
+        return "CRITICAL";
+    if (p.sleep < 6 || p.med === "No")
+        return "WARNING";
+    return "STABLE";
+}
+
+/* ---------------- UPDATE TABLE ---------------- */
+function updateTable() {
+    let tbody = document.getElementById("tableBody");
+    tbody.innerHTML = "";
+
+    let criticalFound = false;
+
+    patients.forEach(p => {
+        let status = getStatus(p);
+        if (status === "CRITICAL") criticalFound = true;
+
+        let row = document.createElement("tr");
+        row.className = status;
+
+        row.innerHTML = `
+            <td>${p.name}</td>
+            <td>${p.temp.toFixed(1)}</td>
+            <td>${p.heart}</td>
+            <td>${p.sleep}</td>
+            <td>${p.med}</td>
+            <td>${status}</td>
+        `;
+        tbody.appendChild(row);
+    });
+
+    if (criticalFound) {
+        startBuzzer();
+        startFlashing();
+    } else {
+        stopBuzzer();
+        stopFlashing();
+    }
+}
+
+/* ---------------- SIMULATE LIVE UPDATES ---------------- */
+function simulateUpdate() {
+    patients.forEach(p => {
+        p.temp += (Math.random() * 0.8 - 0.4);
+        p.heart += Math.floor(Math.random() * 10 - 5);
+    });
+
+    updateTable();
+}
+
+updateTable();
+setInterval(simulateUpdate, 2000);
+</script>
+
+</body>
+</html>
